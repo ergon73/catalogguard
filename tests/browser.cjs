@@ -125,6 +125,12 @@ async function run() {
           await page.getByRole("heading",{name:"Запуск № 1",exact:true}).waitFor();
           await screen("mobile-report");
           await fit();
+          const history = await el("#historyList").boundingBox();
+          for (const row of await el("#historyList button").all()) {
+            const box = await row.boundingBox();
+            assert(box.x >= history.x && box.x + box.width <= history.x + history.width,
+              "History item clipped at 360px");
+          }
           await el("#newCheckBtn").click();
           await screen("mobile-input");
           await fit();

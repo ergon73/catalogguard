@@ -1259,16 +1259,27 @@ h1 {
   }
 
   .history-list {
-    flex-direction: row;
-    overflow-x: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+    max-height: 192px;
     padding: 3px;
   }
 
   .history-item {
-    flex: 0 0 204px;
+    padding: 8px 10px;
+    border-color: var(--border);
   }
 
-  .sidebar-status:not(:only-child) {
+  .history-top {
+    flex-wrap: wrap;
+    gap: 2px 6px;
+  }
+
+  .history-date {
+    white-space: normal;
+  }
+
+  .sidebar-status {
     margin-bottom: 4px;
   }
 }
