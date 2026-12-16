@@ -98,6 +98,32 @@ async function run() {
           await screen(phase+"-"+label);
           await el("#skuSearch").fill("org-003");
           await count(".card-item",1);
+          if (phase==="after") {
+            const button=page.getByRole("button",{name:"Скачать весь отчёт",exact:true});
+            if (id===1) {
+              await page.route("**/api/runs/1/xlsx", route=>route.fulfill({
+                status:422,json:{detail:"Не удалось сформировать Excel"}
+              }),{times:1});
+              await button.click();
+              await el("#downloadError").waitFor();
+              assert.match(await el("#downloadError").innerText(),/Excel/);
+              await count(".card-item",1);
+              assert(await button.isEnabled());
+            }
+            if (id===2) await el("#statusFilter").selectOption("clean");
+            await count(".card-item",1);
+            const [file]=await Promise.all([
+              page.waitForEvent("download"),button.click()
+            ]);
+            assert.equal(await el("#downloadError").isVisible(),false);
+            await screen("filtered-"+label);
+            assert.equal(file.suggestedFilename(),"CatalogGuard-"+id+".xlsx");
+            const saved=path.join(output,file.suggestedFilename());
+            await file.saveAs(saved);
+            assert.equal(fs.readFileSync(saved).subarray(0,2).toString(),"PK");
+            await count(".card-item",1);
+            assert.equal(await el("#skuSearch").inputValue(),"org-003");
+          }
           await el("#statusFilter").selectOption("conflict");
           await count(".card-item",id===1?1:0);
           await el("#resetFiltersBtn").click();
