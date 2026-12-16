@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from . import ai
 from .excel import export_xlsx
 from .inputs import MAX_BYTES, CatalogGuardError, parse_pair
 from .rules import build_report
@@ -30,24 +31,6 @@ def resolve_db_path(db_path: str | Path | None = None) -> Path:
     if env_path:
         return Path(env_path)
     return DEFAULT_DB_PATH
-
-
-def _build_checked_report(
-    supplier_data: bytes,
-    cards_data: bytes,
-    supplier_name: str = "supplier.csv",
-    cards_name: str = "cards.csv",
-) -> dict:
-    try:
-        suppliers, cards = parse_pair(
-            supplier_data,
-            cards_data,
-            supplier_name,
-            cards_name,
-        )
-        return build_report(suppliers, cards)
-    except CatalogGuardError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from None
 
 
 async def _read_upload(value, field: str) -> bytes:
@@ -70,8 +53,11 @@ async def _read_upload(value, field: str) -> bytes:
     return data
 
 
-def create_app(db_path: str | Path | None = None) -> FastAPI:
+def create_app(db_path: str | Path | None = None, *, ai_enabled: bool | None = None,
+               ask_fn=None) -> FastAPI:
     resolved_db_path = resolve_db_path(db_path)
+    if ai_enabled is None:
+        ai_enabled = os.environ.get("CATALOGGUARD_AI") == "1"
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -121,6 +107,10 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
+    @app.get("/api/config")
+    def config() -> dict:
+        return {"ai_enabled": ai_enabled, "model": ai.MODEL, "limit": ai.MAX_MATCHED}
+
     @app.post("/api/check")
     async def check(request: Request) -> dict:
         try:
@@ -136,14 +126,27 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         finally:
             await form.close()
 
-        return await run_in_threadpool(check_and_save, supplier_data, cards_data)
+        return await run_in_threadpool(check_and_save, supplier_data, cards_data, request)
 
-    def check_and_save(supplier_data: bytes, cards_data: bytes) -> dict:
-        report = _build_checked_report(supplier_data, cards_data)
+    def check_and_save(supplier_data: bytes, cards_data: bytes, request: Request) -> dict:
+        # A plain HTML form or an old client can only run the local rules.
+        use_ai = request.headers.get("X-CatalogGuard-AI") == "1"
+        if use_ai and not ai_enabled:
+            raise HTTPException(409, "Облачная проверка отключена. Выберите «Только правила».")
+        try:
+            suppliers, cards = parse_pair(supplier_data, cards_data)
+        except CatalogGuardError as exc:
+            raise HTTPException(400, str(exc)) from None
+        report = build_report(suppliers, cards)
+        if use_ai:
+            try:
+                report = ai.enrich(report, suppliers, cards, ask_fn=ask_fn or ai.ask)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
         return save_report(resolved_db_path, report)
 
     @app.post("/api/demo")
-    def demo() -> dict:
+    def demo(request: Request) -> dict:
         supplier_path = DEMO_DIR / "supplier.csv"
         cards_path = DEMO_DIR / "cards.csv"
         try:
@@ -154,7 +157,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 status_code=500,
                 detail=f"Не удалось прочитать файлы демонстрации: {exc.strerror or exc}",
             ) from None
-        return check_and_save(supplier_data, cards_data)
+        return check_and_save(supplier_data, cards_data, request)
 
     @app.get("/api/runs")
     def runs() -> list[dict]:

@@ -62,6 +62,13 @@
     historyAbort: null,
     downloadToken: 0,
     downloadAbort: null,
+    aiConfig: {
+      loaded: false,
+      enabled: false,
+      model: "",
+      limit: 6,
+      error: "",
+    },
   };
 
   const els = {};
@@ -145,10 +152,124 @@
     return fallback;
   }
 
+  function isAiSelected() {
+    return Boolean(state.aiConfig.enabled && els.useAi && els.useAi.checked);
+  }
+
+  function updateAiUi() {
+    const config = state.aiConfig;
+    if (!config.enabled) els.useAi.checked = false;
+    els.useAi.disabled = state.busy || !config.enabled;
+    const selected = isAiSelected();
+    els.aiReason.textContent = config.error || (!config.loaded
+      ? "Проверяем настройки…"
+      : !config.enabled ? "Облако отключено на сервере. Доступны только локальные правила."
+      : selected ? "При запуске выбранные данные будут отправлены в Ollama Cloud."
+      : "Без отметки проверка выполняется только на этом компьютере.");
+    els.aiModelNote.textContent = config.enabled ? config.model : "";
+    const report = state.view === "report" && state.currentRun;
+    const cloud = report ? Boolean(report.ai) : selected;
+    els.headerModePill.textContent = cloud ? "Правила + ИИ" : "Только правила";
+    els.headerAiNote.textContent = cloud ? "Ollama Cloud" : "Без ИИ";
+  }
+
+  async function loadConfig() {
+    try {
+      const response = await fetch("/api/config", {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data || typeof data !== "object") {
+        throw new Error("config");
+      }
+      const limit = Number.isInteger(data.limit) && data.limit > 0 ? data.limit : 6;
+      state.aiConfig = {
+        loaded: true,
+        enabled: data.ai_enabled === true,
+        model: typeof data.model === "string" ? data.model : "",
+        limit,
+        error: "",
+      };
+    } catch (error) {
+      state.aiConfig = {
+        loaded: true,
+        enabled: false,
+        model: "",
+        limit: 6,
+        error: "Не удалось получить настройки ИИ. Доступны только правила.",
+      };
+    }
+    updateAiUi();
+  }
+
+  function setFormProgress(visible, text) {
+    els.formProgress.hidden = !visible;
+    if (text) els.formProgressText.textContent = text;
+  }
+
+  function getRunAi(run) {
+    const ai = run && typeof run.ai === "object" && run.ai ? run.ai : null;
+    if (!ai) return null;
+    return {
+      model: typeof ai.model === "string" ? ai.model : "",
+      results: Array.isArray(ai.results) ? ai.results : [],
+    };
+  }
+
+  function aiResultForSku(ai, sku) {
+    if (!ai) return null;
+    const found = ai.results.find(
+      (item) => item && typeof item === "object" && item.sku === sku
+    );
+    if (!found) {
+      return { status: "missing", message: "Нет результата проверки ИИ" };
+    }
+    const status = ["ok", "error", "skipped"].includes(found.status)
+      ? found.status
+      : "missing";
+    return {
+      status,
+      message: typeof found.message === "string" ? found.message : "",
+    };
+  }
+
+  function aiStatusLabel(status) {
+    if (status === "ok") return "ИИ: проверено";
+    if (status === "error") return "ИИ: ошибка";
+    if (status === "skipped") return "ИИ: пропущено";
+    return "ИИ: нет результата";
+  }
+
+  function renderAiPanel(run) {
+    const ai = getRunAi(run);
+    els.aiWarningsList.replaceChildren();
+    els.aiPanel.hidden = !ai;
+    if (!ai) return;
+
+    const warnings = [];
+    run.cards.forEach(({sku}) => {
+      const result = aiResultForSku(ai, sku);
+      if (result.status !== "ok") warnings.push({sku, ...result});
+    });
+    const checked = run.cards.length - warnings.length;
+    els.aiCoverage.textContent = `Проверено ИИ: ${checked} из ${run.cards.length}`;
+    const count = run.cards.flatMap(c => c.issues).filter(i => i.method === "ai").length;
+    els.aiModeLine.textContent = `Подсказок ИИ для ручной сверки: ${count}. Проверены заголовки и описания только у отмеченных артикулов.`;
+    els.aiWarnings.hidden = !warnings.length;
+    if (warnings.length) {
+      els.aiWarningsTitle.textContent = "Для этих артикулов доступны только результаты правил. Проверьте текст вручную.";
+      for (const {sku,message} of warnings) {
+        els.aiWarningsList.append(element("li", "ai-warning-item", `${sku} — ${message}`));
+      }
+    }
+  }
+
   function setView(view) {
     state.view = view;
     els.formView.hidden = view !== "form";
     els.reportView.hidden = view !== "report";
+    updateAiUi();
   }
 
   function hideFormError() {
@@ -226,6 +347,8 @@
 
   function setBusy(busy, action) {
     state.busy = busy;
+    els.supplierInput.disabled = busy;
+    els.cardsInput.disabled = busy;
     els.checkBtn.disabled = busy;
     els.demoBtn.disabled = busy;
     els.newCheckBtn.disabled = busy;
@@ -236,6 +359,7 @@
     els.historyList.querySelectorAll("button").forEach((button) => {
       button.disabled = busy;
     });
+    updateAiUi();
   }
 
   function renderHistory(statusText) {
@@ -274,7 +398,13 @@
         `history-issues${issuesCount > 0 ? " has-issues" : ""}`,
         `${issuesCount} ${plural(issuesCount, ["замечание", "замечания", "замечаний"])}`
       );
-      button.append(top, issues);
+      const aiModel = typeof run.ai_model === "string" && run.ai_model.trim()
+        ? run.ai_model.trim()
+        : "";
+      const mode = aiModel
+        ? element("span", "history-mode history-mode-ai", "Правила + ИИ")
+        : element("span", "history-mode", "Только правила");
+      button.append(top, issues, mode);
       button.addEventListener("click", () => {
         void openRun(run.id);
       });
@@ -351,12 +481,21 @@
 
   function createIssueElement(issue, card) {
     const safeStatus = STATUS_LABELS[issue.status] ? issue.status : "review";
-    const wrapper = element("section", `issue issue-${safeStatus}`);
+    const isAi = issue.method === "ai";
+    const wrapper = element(
+      "section",
+      `issue issue-${safeStatus}${isAi ? " issue-ai" : " issue-rules"}`
+    );
 
     const head = element("div", "issue-head");
     head.append(
       createStatusBadge(issue.status),
-      element("span", "issue-field", fieldLabel(issue.field))
+      element("span", "issue-field", fieldLabel(issue.field)),
+      element(
+        "span",
+        `issue-method${isAi ? " issue-method-ai" : ""}`,
+        isAi ? "Подсказка ИИ · ручная сверка" : "Замечание правил"
+      )
     );
     wrapper.append(head);
 
@@ -401,6 +540,9 @@
     const item = element("article", "card-item");
     const detailsId = `card-details-${index}`;
     const isOpen = state.expanded.has(index);
+    const ai = getRunAi(state.currentRun);
+    const aiResult = ai ? aiResultForSku(ai, card.sku) : null;
+    const aiOk = aiResult && aiResult.status === "ok";
     if (isOpen) item.classList.add("is-open");
 
     const toggle = element("button", "card-toggle");
@@ -425,7 +567,13 @@
 
     const statuses = element("span", "card-statuses");
     if (issues.length === 0) {
-      statuses.append(createStatusBadge("clean"));
+      if (aiResult && !aiOk) {
+        statuses.append(
+          element("span", "status status-insufficient_data", "Правила: без замечаний")
+        );
+      } else {
+        statuses.append(createStatusBadge("clean"));
+      }
     } else {
       const seen = new Set();
       issues.forEach((issue) => {
@@ -434,6 +582,18 @@
         seen.add(status);
         statuses.append(createStatusBadge(status));
       });
+    }
+    if (aiResult) {
+      const aiSafe = ["ok", "error", "skipped"].includes(aiResult.status)
+        ? aiResult.status
+        : "missing";
+      statuses.append(
+        element(
+          "span",
+          `ai-state ai-state-${aiSafe}`,
+          aiStatusLabel(aiResult.status)
+        )
+      );
     }
 
     const chevron = createIcon("chevron", 18);
@@ -446,14 +606,14 @@
 
     if (issues.length === 0) {
       const clean = element("div", "card-clean");
-      clean.append(
-        createIcon("checkCircle", 18),
-        element(
-          "span",
-          "",
-          "Замечаний по правилам нет. Обязательные характеристики совпадают с данными поставщика."
-        )
-      );
+      let cleanText =
+        "Замечаний по правилам нет. Обязательные характеристики совпадают с данными поставщика.";
+      if (aiResult) {
+        cleanText = aiOk
+          ? "Замечаний по правилам и проверке ИИ нет. Обязательные характеристики совпадают с данными поставщика."
+          : "Замечаний по правилам нет, но проверка ИИ не завершена — требуется ручная сверка.";
+      }
+      clean.append(createIcon("checkCircle", 18), element("span", "", cleanText));
       details.append(clean);
     } else {
       const issuesWrap = element("div", "issues");
@@ -461,6 +621,19 @@
         issuesWrap.append(createIssueElement(issue || {}, card));
       });
       details.append(issuesWrap);
+    }
+
+    if (aiResult) {
+      const aiSafe = ["ok", "error", "skipped"].includes(aiResult.status)
+        ? aiResult.status
+        : "missing";
+      const note = element("div", `ai-card-result ai-card-result-${aiSafe}`);
+      const text = aiResult.message || aiStatusLabel(aiResult.status);
+      note.append(
+        element("span", "ai-result-label", "Проверка ИИ"),
+        element("span", "ai-result-text", text)
+      );
+      details.append(note);
     }
 
     toggle.addEventListener("click", () => {
@@ -485,6 +658,7 @@
     const cards = Array.isArray(run.cards) ? run.cards : [];
     const query = state.search.trim().toLowerCase();
     const filter = state.statusFilter;
+    const ai = getRunAi(run);
     const filtered = [];
 
     cards.forEach((card, index) => {
@@ -494,6 +668,10 @@
       if (query && !sku.toLowerCase().includes(query)) return;
       if (filter === "clean") {
         if (issues.length !== 0) return;
+        if (ai) {
+          const result = aiResultForSku(ai, sku);
+          if (!result || result.status !== "ok") return;
+        }
       } else if (filter === "issues") {
         if (issues.length === 0) return;
       } else if (filter !== "all") {
@@ -603,6 +781,15 @@
     els.statChecked.textContent = String(summary.cards_checked ?? 0);
     els.statWithIssues.textContent = String(summary.cards_with_issues ?? 0);
     els.statIssues.textContent = String(summary.issues ?? 0);
+    const ai = getRunAi(run);
+    if (ai) {
+      els.reportModePill.textContent = "Правила + ИИ";
+      els.reportAiNote.textContent = `Модель: ${ai.model || "не указана"}`;
+    } else {
+      els.reportModePill.textContent = "Только правила";
+      els.reportAiNote.textContent = "ИИ не использовался";
+    }
+    renderAiPanel(run);
     renderCards();
     els.reportTitle.tabIndex = -1;
     els.reportTitle.focus({preventScroll: true});
@@ -640,6 +827,8 @@
     state.expanded = new Set();
     els.skuSearch.value = "";
     els.statusFilter.value = "all";
+    els.useAi.checked = false;
+    updateAiUi();
     renderHistory();
     showReportLoading();
 
@@ -708,6 +897,7 @@
       return;
     }
 
+    const useAi = isAiSelected();
     const token = ++state.requestToken;
     if (state.runAbort) state.runAbort.abort();
     resetDownloadState();
@@ -715,17 +905,25 @@
     state.selectedRunId = null;
     renderHistory();
     setBusy(true, "check");
+    setFormProgress(
+      true,
+      useAi
+        ? "Проверяем карточки и запрашиваем проверку текста через ИИ… Это может занять время."
+        : "Проверяем карточки…"
+    );
 
     const formData = new FormData();
     formData.append("supplier", supplierFile, supplierFile.name);
     formData.append("cards", cardsFile, cardsFile.name);
+    const headers = { Accept: "application/json" };
+    if (useAi) headers["X-CatalogGuard-AI"] = "1";
     let succeeded = false;
 
     try {
       const response = await fetch("/api/check", {
         method: "POST",
         body: formData,
-        headers: { Accept: "application/json" },
+        headers,
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
@@ -751,6 +949,7 @@
         error && error.message ? error.message : "Не удалось выполнить проверку."
       );
     } finally {
+      setFormProgress(false);
       setBusy(false);
       if (succeeded) void loadHistory();
     }
@@ -761,6 +960,7 @@
     hideFormError();
     clearInvalidFields();
 
+    const useAi = isAiSelected();
     const token = ++state.requestToken;
     if (state.runAbort) state.runAbort.abort();
     resetDownloadState();
@@ -768,12 +968,20 @@
     state.selectedRunId = null;
     renderHistory();
     setBusy(true, "demo");
+    setFormProgress(
+      true,
+      useAi
+        ? "Запускаем демо и запрашиваем проверку текста через ИИ… Это может занять время."
+        : "Запускаем демо…"
+    );
+    const headers = { Accept: "application/json" };
+    if (useAi) headers["X-CatalogGuard-AI"] = "1";
     let succeeded = false;
 
     try {
       const response = await fetch("/api/demo", {
         method: "POST",
-        headers: { Accept: "application/json" },
+        headers,
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
@@ -795,6 +1003,7 @@
       setView("form");
       showFormError(error && error.message ? error.message : "Не удалось запустить демо.");
     } finally {
+      setFormProgress(false);
       setBusy(false);
       if (succeeded) void loadHistory();
     }
@@ -827,8 +1036,11 @@
     clearInvalidFields();
 
     els.checkForm.reset();
+    els.useAi.checked = false;
+    setFormProgress(false);
     updateFileSelection(els.supplierInput, els.supplierChosen);
     updateFileSelection(els.cardsInput, els.cardsChosen);
+    updateAiUi();
 
     renderHistory();
     setView("form");
@@ -864,6 +1076,11 @@
       if (!els.formError.hidden) hideFormError();
     });
 
+    els.useAi.addEventListener("change", () => {
+      updateAiUi();
+      if (!els.formError.hidden) hideFormError();
+    });
+
     els.skuSearch.addEventListener("input", () => {
       state.search = els.skuSearch.value;
       renderCards();
@@ -883,6 +1100,8 @@
   function init() {
     [
       "brandLink",
+      "headerModePill",
+      "headerAiNote",
       "newCheckBtn",
       "refreshHistoryBtn",
       "historyStatus",
@@ -898,6 +1117,11 @@
       "cardsInput",
       "supplierChosen",
       "cardsChosen",
+      "useAi",
+      "aiReason",
+      "aiModelNote",
+      "formProgress",
+      "formProgressText",
       "checkBtn",
       "checkBtnLabel",
       "demoBtn",
@@ -908,6 +1132,14 @@
       "reportContent",
       "reportTitle",
       "reportDate",
+      "reportModePill",
+      "reportAiNote",
+      "aiPanel",
+      "aiCoverage",
+      "aiModeLine",
+      "aiWarnings",
+      "aiWarningsTitle",
+      "aiWarningsList",
       "downloadXlsxBtn",
       "downloadError",
       "statChecked",
@@ -924,9 +1156,12 @@
       els[id] = document.getElementById(id);
     });
 
+    els.useAi.checked = false;
     bindEvents();
     setView("form");
     renderHistory();
+    updateAiUi();
+    void loadConfig();
     void loadHistory();
   }
 

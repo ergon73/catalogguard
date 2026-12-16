@@ -16,6 +16,12 @@ CREATE TABLE IF NOT EXISTS runs (
     by_status TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS ai_runs (
+    run_id INTEGER PRIMARY KEY REFERENCES runs(id) ON DELETE CASCADE,
+    model TEXT NOT NULL,
+    results TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS cards (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
@@ -121,6 +127,12 @@ def save_report(db_path: str | Path, report: dict) -> dict:
                 ),
             )
             run_id = int(cursor.lastrowid)
+            if "ai" in report:
+                ai = report["ai"]
+                conn.execute(
+                    "INSERT INTO ai_runs(run_id, model, results) VALUES (?, ?, ?)",
+                    (run_id, ai["model"], json.dumps(ai["results"], ensure_ascii=False)),
+                )
 
             for card_position, card in enumerate(cards):
                 card_cursor = conn.execute(
@@ -167,7 +179,7 @@ def save_report(db_path: str | Path, report: dict) -> dict:
     finally:
         conn.close()
 
-    return {"id": run_id, "created_at": created_at, "summary": summary, "cards": cards}
+    return {"id": run_id, "created_at": created_at, **report}
 
 
 def list_runs(db_path: str | Path) -> list[dict]:
@@ -182,8 +194,10 @@ def list_runs(db_path: str | Path) -> list[dict]:
                 cards_with_issues,
                 cards_without_issues,
                 issues,
-                by_status
+                by_status,
+                ai_runs.model AS ai_model
             FROM runs
+            LEFT JOIN ai_runs ON ai_runs.run_id = runs.id
             ORDER BY id DESC
             """
         ).fetchall()
@@ -194,6 +208,7 @@ def list_runs(db_path: str | Path) -> list[dict]:
             "id": row["id"],
             "created_at": row["created_at"],
             "summary": _summary_from_row(row),
+            **({"ai_model": row["ai_model"]} if row["ai_model"] else {}),
         }
         for row in rows
     ]
@@ -219,6 +234,10 @@ def get_run(db_path: str | Path, run_id: int) -> dict | None:
         ).fetchone()
         if row is None:
             return None
+
+        ai = conn.execute(
+            "SELECT model, results FROM ai_runs WHERE run_id = ?", (run_id,)
+        ).fetchone()
 
         card_rows = conn.execute(
             """
@@ -273,6 +292,7 @@ def get_run(db_path: str | Path, run_id: int) -> dict | None:
         "created_at": row["created_at"],
         "summary": _summary_from_row(row),
         "cards": cards,
+        **({"ai": {"model": ai["model"], "results": json.loads(ai["results"])}} if ai else {}),
     }
 
 

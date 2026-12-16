@@ -185,10 +185,18 @@ def _summary_sheet(wb, data: dict) -> None:
     when = ws.cell(6, 3, stamp.replace(tzinfo=None))
     when.number_format = "dd.mm.yyyy hh:mm:ss"
     _style(when, horizontal="right", fill=SOFT_ALT)
+    ai = data.get("ai")
     label(7, "Режим проверки")
-    text_value(7, "Только правила", "Сводка!C7")
+    text_value(7, "Правила + ИИ" if ai else "Только правила", "Сводка!C7")
     label(8, "Проверка ИИ")
-    text_value(8, "ИИ не использовался", "Сводка!C8")
+    coverage = "ИИ не использовался"
+    if ai:
+        checked = sum(r["status"] == "ok" for r in ai["results"])
+        total = len(ai["results"])
+        coverage = f"Проверено {checked} из {total}"
+        if checked < total:
+            coverage += ". См. пропуски на листе «Карточки»"
+    text_value(8, coverage, "Сводка!C8")
     label(9, "Проверено карточек")
     number_value(9, data["summary"]["cards_checked"])
     label(10, "Карточек с замечаниями")
@@ -223,12 +231,22 @@ def _summary_sheet(wb, data: dict) -> None:
         )
         row += 1
 
+    if ai:
+        label(row, "Модель")
+        text_value(row, ai["model"], f"Сводка!C{row}")
+        row += 1
+        label(row, "Подсказки ИИ для ручной сверки")
+        number_value(row, sum(i["method"] == "ai" for c in data["cards"] for i in c["issues"]))
+        row += 1
     _finish_sheet(ws, widths, 3, row - 1)
 
 
 def _cards_sheet(wb, data: dict) -> None:
     ws = wb.create_sheet()
     widths = {2: 22, 3: 24, 4: 23, 5: 23, 6: 25}
+    checks = {r["sku"]: r for r in data.get("ai", {}).get("results", [])}
+    if checks:
+        widths.update({7: 22, 8: 46})
     _setup_sheet(ws, "Карточки", widths)
 
     headers = (
@@ -238,6 +256,8 @@ def _cards_sheet(wb, data: dict) -> None:
         "Число замечаний",
         "Итог",
     )
+    if checks:
+        headers += ("Проверка ИИ", "Комментарий")
     for col, header in enumerate(headers, start=2):
         _text_cell(
             ws, 5, col, header, f"Карточки!{get_column_letter(col)}5",
@@ -254,20 +274,32 @@ def _cards_sheet(wb, data: dict) -> None:
         _number_cell(ws, row, 3, card["supplier_line"], fill=fill)
         _number_cell(ws, row, 4, card["card_line"], fill=fill)
         _number_cell(ws, row, 5, issue_count, fill=fill)
+        outcome = "Без замечаний" if issue_count == 0 else "Есть замечания"
+        incomplete = False
+        if checks:
+            check = checks[card["sku"]]
+            incomplete = check["status"] != "ok"
+            if incomplete and not issue_count:
+                outcome = "Без замечаний по правилам"
+            status = {"ok": "Выполнена", "error": "Ошибка", "skipped": "Пропущена"}
+            _text_cell(ws, row, 7, status[check["status"]], f"Карточки!G{row}",
+                       fill=fill, bold=incomplete, color="9A3B12" if incomplete else DARK)
+            _text_cell(ws, row, 8, check["message"], f"Карточки!H{row}", fill=fill)
         _text_cell(
             ws, row, 6,
-            "Без замечаний" if issue_count == 0 else "Есть замечания",
+            outcome,
             f"Карточки!F{row}",
             bold=True,
-            color=EMERALD if issue_count == 0 else "9A3B12",
+            color=EMERALD if not issue_count and not incomplete else "9A3B12",
             fill=fill,
         )
         row += 1
 
     last_row = row - 1
     ws.freeze_panes = "C6"
-    ws.auto_filter.ref = f"B5:F{last_row}"
-    _finish_sheet(ws, widths, 6, last_row)
+    last_col = max(widths)
+    ws.auto_filter.ref = f"B5:{get_column_letter(last_col)}{last_row}"
+    _finish_sheet(ws, widths, last_col, last_row)
 
 
 def _issues_sheet(wb, data: dict) -> None:
