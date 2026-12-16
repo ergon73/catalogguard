@@ -60,6 +60,8 @@
     historyToken: 0,
     runAbort: null,
     historyAbort: null,
+    downloadToken: 0,
+    downloadAbort: null,
   };
 
   const els = {};
@@ -170,6 +172,31 @@
     els.reportContent.hidden = true;
     els.reportErrorText.textContent = message;
     els.reportError.hidden = false;
+  }
+
+  function hideDownloadError() {
+    els.downloadError.hidden = true;
+    els.downloadError.textContent = "";
+  }
+
+  function showDownloadError(message) {
+    els.downloadError.textContent = message;
+    els.downloadError.hidden = false;
+  }
+
+  function setDownloadBusy(busy) {
+    els.downloadXlsxBtn.disabled = busy;
+    els.downloadXlsxBtn.setAttribute("aria-busy", busy ? "true" : "false");
+  }
+
+  function resetDownloadState() {
+    state.downloadToken += 1;
+    if (state.downloadAbort) {
+      state.downloadAbort.abort();
+      state.downloadAbort = null;
+    }
+    setDownloadBusy(false);
+    hideDownloadError();
   }
 
   function clearInvalidFields() {
@@ -499,8 +526,74 @@
     state.expanded = new Set(firstProblem >= 0 ? [firstProblem] : []);
   }
 
+  function isCurrentRun(runId) {
+    return Boolean(
+      state.view === "report" &&
+      state.currentRun &&
+      state.currentRun.id === runId &&
+      state.selectedRunId === runId &&
+      !els.reportContent.hidden
+    );
+  }
+
+  function saveBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.rel = "noopener";
+    link.style.display = "none";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function downloadReport() {
+    const run = state.currentRun;
+    if (!run || !isCurrentRun(run.id)) return;
+    const runId = run.id;
+    const token = ++state.downloadToken;
+    if (state.downloadAbort) state.downloadAbort.abort();
+    const controller = new AbortController();
+    state.downloadAbort = controller;
+    hideDownloadError();
+    setDownloadBusy(true);
+
+    try {
+      const response = await fetch(`/api/runs/${encodeURIComponent(runId)}/xlsx`, {
+        headers: {
+          Accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        },
+        signal: controller.signal,
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(
+          extractError(data, `Не удалось скачать отчёт (${response.status}).`)
+        );
+      }
+      const blob = await response.blob();
+      if (token !== state.downloadToken || !isCurrentRun(runId)) return;
+      saveBlob(blob, `CatalogGuard-${runId}.xlsx`);
+    } catch (error) {
+      if (error && error.name === "AbortError") return;
+      if (token !== state.downloadToken || !isCurrentRun(runId)) return;
+      showDownloadError(
+        error && error.message ? error.message : "Не удалось скачать отчёт."
+      );
+    } finally {
+      if (token === state.downloadToken) {
+        state.downloadAbort = null;
+        setDownloadBusy(false);
+      }
+    }
+  }
+
   function renderReport(run) {
     hideReportError();
+    hideDownloadError();
     els.reportLoading.hidden = true;
     els.reportContent.hidden = false;
     setView("report");
@@ -538,6 +631,7 @@
     if (state.runAbort) state.runAbort.abort();
     const controller = new AbortController();
     state.runAbort = controller;
+    resetDownloadState();
 
     state.selectedRunId = runId;
     state.currentRun = null;
@@ -616,6 +710,7 @@
 
     const token = ++state.requestToken;
     if (state.runAbort) state.runAbort.abort();
+    resetDownloadState();
     state.currentRun = null;
     state.selectedRunId = null;
     renderHistory();
@@ -668,6 +763,7 @@
 
     const token = ++state.requestToken;
     if (state.runAbort) state.runAbort.abort();
+    resetDownloadState();
     state.currentRun = null;
     state.selectedRunId = null;
     renderHistory();
@@ -712,6 +808,7 @@
       state.runAbort.abort();
       state.runAbort = null;
     }
+    resetDownloadState();
     state.currentRun = null;
     state.selectedRunId = null;
     state.search = "";
@@ -749,6 +846,9 @@
     });
     els.refreshHistoryBtn.addEventListener("click", () => {
       void loadHistory();
+    });
+    els.downloadXlsxBtn.addEventListener("click", () => {
+      void downloadReport();
     });
 
     els.supplierInput.addEventListener("change", () => {
@@ -808,6 +908,8 @@
       "reportContent",
       "reportTitle",
       "reportDate",
+      "downloadXlsxBtn",
+      "downloadError",
       "statChecked",
       "statWithIssues",
       "statIssues",

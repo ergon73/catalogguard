@@ -196,9 +196,22 @@
               <h1 id="reportTitle">Запуск № 0</h1>
               <p class="report-date" id="reportDate"></p>
             </div>
-            <div class="report-mode">
-              <span class="pill pill-mode">Только правила</span>
-              <span class="ai-note">ИИ не использовался</span>
+            <div class="report-side">
+              <div class="report-mode">
+                <span class="pill pill-mode">Только правила</span>
+                <span class="ai-note">ИИ не использовался</span>
+              </div>
+              <div class="report-export">
+                <button type="button" id="downloadXlsxBtn" class="btn btn-secondary report-download" aria-describedby="downloadNote">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 3v11m0 0-4-4m4 4 4-4"/>
+                    <path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>
+                  </svg>
+                  <span>Скачать весь отчёт</span>
+                </button>
+                <span id="downloadNote" class="download-note">В Excel попадут все карточки без фильтров</span>
+                <p id="downloadError" class="download-error" role="alert" hidden></p>
+              </div>
             </div>
           </div>
 

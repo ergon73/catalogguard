@@ -6,11 +6,12 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .excel import export_xlsx
 from .inputs import MAX_BYTES, CatalogGuardError, parse_pair
 from .rules import build_report
 from .storage import get_run, init_db, list_runs, save_report
@@ -19,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DB_PATH = ROOT / "data" / "catalogguard.sqlite3"
 DEMO_DIR = ROOT / "demo"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def resolve_db_path(db_path: str | Path | None = None) -> Path:
@@ -158,8 +160,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     def runs() -> list[dict]:
         return list_runs(resolved_db_path)
 
-    @app.get("/api/runs/{run_id}")
-    def run(run_id: str) -> dict:
+    def load_run(run_id: str) -> tuple[int, dict]:
         if not run_id.isascii() or not run_id.isdigit() or len(run_id) > 19:
             raise HTTPException(
                 status_code=400,
@@ -177,7 +178,31 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
                 status_code=404,
                 detail=f"Запуск с идентификатором {number} не найден",
             )
-        return report
+        return number, report
+
+    @app.get("/api/runs/{run_id}")
+    def run(run_id: str) -> dict:
+        return load_run(run_id)[1]
+
+    @app.get("/api/runs/{run_id}/xlsx")
+    def run_xlsx(run_id: str) -> Response:
+        number, report = load_run(run_id)
+        try:
+            payload = export_xlsx(report)
+        except ValueError as exc:
+            message = str(exc).strip() or "некорректные данные отчёта"
+            raise HTTPException(
+                status_code=422,
+                detail=f"Не удалось сформировать Excel: {message}",
+            ) from None
+        return Response(
+            content=payload,
+            media_type=XLSX_MEDIA_TYPE,
+            headers={
+                "Content-Disposition": f'attachment; filename="CatalogGuard-{number}.xlsx"',
+                "Cache-Control": "no-store",
+            },
+        )
 
     return app
 
