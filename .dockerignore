@@ -1,0 +1,10 @@
+**
+!requirements.lock
+!catalogguard/*.py
+!catalogguard/static/index.html
+!catalogguard/static/app.js
+!catalogguard/static/style.css
+!demo/supplier.csv
+!demo/cards.csv
+**/.env
+**/.env.*
