@@ -19,10 +19,10 @@ assert.notEqual(initial, fixed);
 const errors = [];
 const proof = {processes: [], reports: []};
 
-async function serve(test) {
+async function serve(test, moduleName="catalogguard.web:app") {
   // port 0 lets the OS allocate a dedicated loopback port for this test.
-  const child = spawn(python, ["-m","uvicorn","catalogguard.web:app","--host","127.0.0.1","--port","0"], {
-    env: {...process.env, CATALOGGUARD_DB:db, PYTHONUTF8:"1"}, windowsHide:true,
+  const child = spawn(python, ["-m","uvicorn",moduleName,"--host","127.0.0.1","--port","0"], {
+    env: {...process.env, CATALOGGUARD_DB:db, CG_SIMULATION_DB:path.join(temp,"offline.db"), CATALOGGUARD_AI:"0", PYTHONUTF8:"1"}, windowsHide:true,
   });
   const done = once(child, "exit");
   const ready = new Promise((resolve,reject) => {
@@ -64,6 +64,8 @@ async function run() {
         await page.goto(url);
         await fit();
         if (phase==="before") {
+          await page.getByText(/Облако отключено/).waitFor();
+          assert(await el("#useAi").isDisabled());
           await el("#checkBtn").click();
           await el("#formError").waitFor();
           await count("#historyList button",0);
@@ -169,6 +171,55 @@ async function run() {
         await page.close();
       });
     }
+    await serve(async url => {
+      const page = await browser.newPage({viewport:{width:1366,height:940},locale:"ru-RU"});
+      page.setDefaultTimeout(5000);
+      page.on("pageerror", e => errors.push(e.message));
+      const el = selector => page.locator(selector);
+      const actions=[];
+      page.on("request",r=>{
+        if (r.method()==="POST") actions.push(r.headers()["x-catalogguard-ai"] || "local");
+      });
+      await page.goto(url);
+      await el("#useAi:enabled").waitFor();
+      assert(!await el("#useAi").isChecked());
+      await el("#useAi").check();
+      await el("#demoBtn").click();
+      await el("#formProgress").waitFor();
+      assert(await el("#demoBtn").isDisabled());
+      await el("#aiWarnings").waitFor();
+      assert.match(await el("#aiCoverage").innerText(),/2 из 6/);
+      assert.equal(await el("#statIssues").innerText(),"5");
+      const warnings=await el("#aiWarningsList").innerText();
+      for (const token of ["ORG-003","CG-001","CG-002","CG-004","403","JSON","цитата","ожидания"])
+        assert(warnings.includes(token),warnings);
+      const [dl]=await Promise.all([page.waitForEvent("download"),el("#downloadXlsxBtn").click()]);
+      await dl.saveAs(path.join(output,"simulated-errors.xlsx"));
+      await page.screenshot({path:path.join(output,"simulated-errors.png"),fullPage:true});
+      await el("#statusFilter").selectOption("clean");
+      assert.equal(await el(".card-item").count(),0);
+      await el("#newCheckBtn").click();
+      assert(!await el("#useAi").isChecked());
+      await el("#supplierInput").setInputFiles(files[0]);
+      await el("#cardsInput").setInputFiles(files[1]);
+      await el("#useAi").check();
+      await el("#checkBtn").click();
+      await el("#aiWarnings").waitFor();
+      await page.reload();
+      await page.getByRole("button",{name:/^Открыть запуск № 1 /}).click();
+      await el("#aiWarnings").waitFor();
+      assert.equal(await el("#aiWarningsList").innerText(),warnings);
+      assert.equal(await el("#headerModePill").innerText(),"Правила + ИИ");
+      await page.setViewportSize({width:360,height:800});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),"mobile AI overflow");
+      await el("#newCheckBtn").click();
+      await el("#demoBtn").click();
+      await el("#reportContent").waitFor();
+      assert(!await el("#aiPanel").isVisible());
+      assert.deepEqual(actions,["1","1","local"]);
+      proof.simulated={warnings,actions};
+      await page.close();
+    }, "tests.ai_stub:app");
     assert.deepEqual(errors,[]);
     assert.notEqual(proof.processes[0],proof.processes[1]);
     fs.writeFileSync(path.join(output,"browser.json"),JSON.stringify(proof,null,2));
@@ -176,6 +227,8 @@ async function run() {
   } finally {
     await browser.close();
     if (fs.existsSync(db)) fs.unlinkSync(db);
+    const offline = path.join(temp,"offline.db");
+    if (fs.existsSync(offline)) fs.unlinkSync(offline);
     if (!fs.readdirSync(temp).length) fs.rmdirSync(temp);
   }
 }
