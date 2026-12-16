@@ -1,0 +1,7 @@
+sku;field;status;source;card
+CG-001;;ok;;
+CG-002;material;conflict;Пластик;металл
+ORG-003;pack_qty;conflict;1;2
+CG-004;dimensions;conflict;12 × 10 × 8 см;12 × 8 × 10 см
+CG-005;color;missing;Серый;
+CG-006;warranty;unsupported;;Гарантия 5 лет.
