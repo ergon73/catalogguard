@@ -25,6 +25,7 @@ build/
 /data/
 /test-results/
 /playwright-report/
+node_modules/
 .DS_Store
 Thumbs.db
 .idea/
