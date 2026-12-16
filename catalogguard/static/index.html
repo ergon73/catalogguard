@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="CatalogGuard — локальная сверка товарных карточек с таблицей поставщика по правилам.">
+  <title>CatalogGuard — сверка карточек</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230e785c' d='M16 1 29 6v10q0 10-13 15Q3 26 3 16V6Z'/%3E%3Cpath stroke='white' fill='none' stroke-width='3' d='m9 15 5 5 9-10'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <a class="brand" href="/" id="brandLink" aria-label="CatalogGuard — новая проверка">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 3.5 27 7.5v8.2c0 6.8-4.5 11.5-11 13.3C9.5 27.2 5 22.5 5 15.7V7.5L16 3.5Z"/>
+            <path d="m10.8 15.8 3.4 3.4 7-7"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">CatalogGuard</span>
+          <span class="brand-sub">Проверка товарных карточек</span>
+        </span>
+      </a>
+
+      <div class="header-meta">
+        <span class="pill pill-local">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="5" y="11" width="14" height="9" rx="2"/>
+            <path d="M8 11V8a4 4 0 0 1 8 0v3"/>
+          </svg>
+          Локально
+        </span>
+        <span class="mode-note">
+          <span class="pill pill-mode">Только правила</span>
+          <span class="ai-note">Без ИИ</span>
+        </span>
+      </div>
+
+      <button type="button" id="newCheckBtn" class="btn btn-primary header-new">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M12 5v14M5 12h14"/>
+        </svg>
+        <span>Новая проверка</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar" aria-label="История проверок">
+      <div class="sidebar-head">
+        <h2>История запусков</h2>
+        <button type="button" id="refreshHistoryBtn" class="icon-btn" title="Обновить историю" aria-label="Обновить историю">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 12a8 8 0 1 0 2.3-5.7"/>
+            <path d="M4 4v4h4"/>
+          </svg>
+        </button>
+      </div>
+      <p id="historyStatus" class="sidebar-status" role="status" aria-live="polite">Загрузка истории…</p>
+      <nav id="historyList" class="history-list" aria-label="Сохранённые проверки"></nav>
+    </aside>
+
+    <section class="content">
+      <div id="formView" class="view">
+        <div class="page-heading">
+          <h1>Сверка карточек</h1>
+          <p class="lead">Загрузите два CSV. CatalogGuard сопоставит товары по артикулу и покажет, какие характеристики и обещания стоит проверить перед публикацией.</p>
+        </div>
+
+        <div class="callout">
+          <span class="callout-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3 20 6v5.6c0 4.7-3.1 8-8 9.4-4.9-1.4-8-4.7-8-9.4V6l8-3Z"/>
+              <path d="m8.7 11.9 2.3 2.3 4.4-4.6"/>
+            </svg>
+          </span>
+          <div>
+            <strong>Файлы остаются на вашем устройстве</strong>
+            <span>В истории сохраняются отчёты с артикулами и цитатами. Исходные CSV загружайте заново для каждой проверки.</span>
+          </div>
+        </div>
+
+        <form id="checkForm" class="check-form" novalidate>
+          <div id="formError" class="alert alert-error" role="alert" hidden>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 4 3.5 19h17L12 4Z"/>
+              <path d="M12 10v4M12 16.5v.01"/>
+            </svg>
+            <span id="formErrorText"></span>
+          </div>
+
+          <div class="upload-grid">
+            <div class="field-card" id="supplierField">
+              <div class="field-heading">
+                <label class="field-label" for="supplierInput">CSV поставщика</label>
+                <span class="field-tag">Источник</span>
+              </div>
+              <p class="field-hint">Артикул, название, материал, цвет, размеры и количество в упаковке.</p>
+              <div class="file-drop">
+                <input id="supplierInput" name="supplier" type="file" accept=".csv,text/csv" class="file-input" aria-describedby="supplierHint">
+                <div class="file-drop-face">
+                  <span class="file-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/>
+                      <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+                    </svg>
+                  </span>
+                  <span class="file-drop-text">
+                    <span class="file-drop-title">Выберите файл CSV</span>
+                    <span class="file-drop-sub">или перетащите его в эту область</span>
+                  </span>
+                </div>
+              </div>
+              <p class="file-chosen" id="supplierChosen">Файл не выбран</p>
+              <p class="field-hint small" id="supplierHint">Обязательное поле · не более 1 МиБ</p>
+            </div>
+
+            <div class="field-card" id="cardsField">
+              <div class="field-heading">
+                <label class="field-label" for="cardsInput">CSV карточек</label>
+                <span class="field-tag">Проверка</span>
+              </div>
+              <p class="field-hint">Артикул, заголовок, четыре пункта с характеристиками и описание.</p>
+              <div class="file-drop">
+                <input id="cardsInput" name="cards" type="file" accept=".csv,text/csv" class="file-input" aria-describedby="cardsHint">
+                <div class="file-drop-face">
+                  <span class="file-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M7 3h7l4 4v14H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/>
+                      <path d="M14 3v4h4"/>
+                      <path d="M9 12h6M9 16h6"/>
+                    </svg>
+                  </span>
+                  <span class="file-drop-text">
+                    <span class="file-drop-title">Выберите файл CSV</span>
+                    <span class="file-drop-sub">или перетащите его в эту область</span>
+                  </span>
+                </div>
+              </div>
+              <p class="file-chosen" id="cardsChosen">Файл не выбран</p>
+              <p class="field-hint small" id="cardsHint">Обязательное поле · не более 1 МиБ</p>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="checkBtn" class="btn btn-primary">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m5 12 4.5 4.5L19 7"/>
+              </svg>
+              <span id="checkBtnLabel">Проверить</span>
+            </button>
+            <button type="button" id="demoBtn" class="btn btn-secondary">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="m10 8.5 5 3.5-5 3.5v-7Z"/>
+              </svg>
+              <span id="demoBtnLabel">Запустить демо</span>
+            </button>
+            <span class="form-note">В демо — 6 учебных карточек. Выбирать файлы не нужно.</span>
+          </div>
+        </form>
+
+        <section class="rules-panel" aria-labelledby="rulesTitle">
+          <h2 id="rulesTitle">Правила формата</h2>
+          <ul class="rules-list">
+            <li>CSV в кодировке UTF-8 (с BOM или без него), разделитель «;», первая строка — заголовок. Кавычки и «;» внутри полей экранируются стандартно.</li>
+            <li>Поставщик: <code>sku;name;material;color;width_cm;depth_cm;height_cm;pack_qty</code>.</li>
+            <li>Карточки: <code>sku;title;bullet_1;bullet_2;bullet_3;bullet_4;description</code>.</li>
+            <li>От 1 до 50 строк данных в каждом файле, размер каждого файла — не более 1 МиБ.</li>
+            <li>SKU сравнивается с учётом регистра и ведущих нулей, пробелы по краям удаляются. Проверяются подписанные характеристики и явное обещание гарантии.</li>
+          </ul>
+          <p class="rules-note">Пустой список замечаний означает, что применённые правила ничего не нашли. Достоверность данных поставщика оценивает человек.</p>
+        </section>
+      </div>
+
+      <div id="reportView" class="view" hidden>
+        <div id="reportError" class="alert alert-error" role="alert" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 4 3.5 19h17L12 4Z"/>
+            <path d="M12 10v4M12 16.5v.01"/>
+          </svg>
+          <span id="reportErrorText"></span>
+        </div>
+
+        <div id="reportLoading" class="loading-panel" role="status" aria-live="polite" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Загружаем отчёт…</span>
+        </div>
+
+        <div id="reportContent" hidden>
+          <div class="report-head">
+            <div>
+              <p class="eyebrow">Отчёт о проверке</p>
+              <h1 id="reportTitle">Запуск № 0</h1>
+              <p class="report-date" id="reportDate"></p>
+            </div>
+            <div class="report-mode">
+              <span class="pill pill-mode">Только правила</span>
+              <span class="ai-note">ИИ не использовался</span>
+            </div>
+          </div>
+
+          <div class="stats" aria-label="Итоги проверки">
+            <div class="stat">
+              <span class="stat-label">Проверено карточек</span>
+              <strong class="stat-value" id="statChecked">0</strong>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Карточек с замечаниями</span>
+              <strong class="stat-value" id="statWithIssues">0</strong>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Замечаний</span>
+              <strong class="stat-value" id="statIssues">0</strong>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="search-field">
+              <label for="skuSearch" class="visually-hidden">Поиск по SKU</label>
+              <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="6.5"/>
+                <path d="m16 16 4.5 4.5"/>
+              </svg>
+              <input id="skuSearch" type="search" placeholder="Поиск по SKU" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="select-field">
+              <label for="statusFilter">Статус</label>
+              <select id="statusFilter">
+                <option value="all">Все статусы</option>
+                <option value="issues">С замечаниями</option>
+                <option value="clean">Без замечаний</option>
+                <option value="conflict">Противоречие</option>
+                <option value="missing">Пропуск</option>
+                <option value="unsupported">Без подтверждения</option>
+                <option value="review">Нужна сверка</option>
+                <option value="insufficient_data">Недостаточно данных</option>
+                <option value="no_source">Нет источника</option>
+              </select>
+            </div>
+            <button type="button" id="resetFiltersBtn" class="btn btn-ghost">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 12a8 8 0 1 0 2.3-5.7"/>
+                <path d="M4 4v4h4"/>
+              </svg>
+              <span>Сбросить</span>
+            </button>
+            <span id="cardsCount" class="cards-count" role="status" aria-live="polite"></span>
+          </div>
+
+          <div id="cardsList" class="cards-list"></div>
+
+          <div id="noMatches" class="empty-state" hidden>
+            <span class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="6.5"/>
+                <path d="m16 16 4.5 4.5"/>
+              </svg>
+            </span>
+            <h3>Ничего не найдено</h3>
+            <p>Проверьте написание SKU или сбросьте фильтр статуса.</p>
+            <button type="button" id="noMatchesResetBtn" class="btn btn-secondary">Сбросить фильтры</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
