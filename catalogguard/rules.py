@@ -49,7 +49,7 @@ _QTY_RE = re.compile(
 )
 _WARRANTY_RE = re.compile(
     r"гаранти[а-яё]*\s*(?:срок\s*)?(?:[:—–-]\s*)?(?:на\s+)?\d+\s*"
-    r"(?:год(?:а|ов)?|лет|месяц(?:а|ев)?|мес\.?|дн(?:я|ей)?)(?![а-яё])",
+    r"(?:год(?:а|ов)?|лет|месяц(?:а|ев)?|мес\.?|день|дн(?:я|ей)?)(?![а-яё])",
     re.IGNORECASE,
 )
 
@@ -175,6 +175,8 @@ def _parse_quantity(raw_value: str) -> _Parsed:
 
 
 def _parse_card(field: str, raw_value: str) -> _Parsed:
+    if not _strip_period(raw_value):
+        return _Parsed("missing")
     if field in ("material", "color"):
         return _parse_text(raw_value)
     if field == "dimensions":
