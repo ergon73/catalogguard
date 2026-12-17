@@ -1,0 +1,51 @@
+sku;group;field;status;location;source;reference
+H-001;description;pack_qty;conflict;description;5;Одна упаковка содержит десять вешалок одинакового размера.
+H-002;clean;;ok;;;
+H-003;warranty;warranty;unsupported;description;;На изделие распространяется годовая гарантия производителя.
+H-004;bullet;material;conflict;bullet_1;Металл;Материал: стекло.
+H-005;bullet;color;conflict;bullet_2;Синий;Цвет: красный.
+H-006;clean;;ok;;;
+H-007;description;color;conflict;description;Красный;В этом варианте поставляется только зелёная коробка.
+H-008;bullet;material;conflict;bullet_1;Алюминий;Материал: бамбук.
+H-009;description;material;conflict;description;Бамбук;Корзинка для сервировки. Изделие целиком выполнено из пластика.
+H-010;clean;;ok;;;
+H-011;bullet;pack_qty;conflict;bullet_4;3;Количество в упаковке: 1 шт.
+H-012;description;material;conflict;description;Сталь;Подставка изготовлена из массива дуба без металлических деталей.
+H-013;warranty;warranty;unsupported;description;;Условия обслуживания указаны в инструкции. Гарантийный срок — 6 месяцев.
+H-014;clean;;ok;;;
+H-015;bullet;dimensions;conflict;bullet_3;40 27 2;Размеры: 45 × 27 × 2 см.
+H-016;clean;;ok;;;
+H-017;description;dimensions;conflict;description;40 30 22;Размеры ящика в собранном виде: ширина 40 см, глубина 30 см и высота 32 см.
+H-018;description;pack_qty;conflict;description;6;В каждой упаковке ровно четыре стакана для воды.
+H-019;bullet;pack_qty;conflict;bullet_4;4;Количество в упаковке: 6 шт.
+H-020;description;color;conflict;description;Чёрный;Коврик для входной двери. Лицевая и обратная стороны полностью белые.
+H-021;clean;;ok;;;
+H-022;description;material;conflict;description;Керамика;В прихожей удобно держать мелочи под рукой. Поднос отлит из стекла.
+H-023;clean;;ok;;;
+H-024;clean;;ok;;;
+H-025;bullet;color;conflict;bullet_2;Жёлтый;Цвет: чёрный.
+H-026;clean;;ok;;;
+H-027;bullet;dimensions;conflict;bullet_3;35 9 8;Размеры: 35 × 90 × 8 см.
+H-028;bullet;dimensions;conflict;bullet_3;25 14 10;Размеры: 25 × 10 × 14 см.
+H-029;warranty;warranty;unsupported;description;;Гарантия на 2 года. Располагайте рядом с мойкой.
+H-030;clean;;ok;;;
+H-031;bullet;dimensions;conflict;bullet_3;22 13 11;Размеры: 22 × 13 × 17 см.
+H-032;clean;;ok;;;
+H-033;bullet;color;conflict;bullet_2;Зелёный;Цвет: серый.
+H-034;clean;;ok;;;
+H-035;warranty;warranty;unsupported;description;;Для ванной комнаты. Гарантия 12 месяцев.
+H-036;bullet;material;conflict;bullet_1;Дерево;Материал: пластик.
+H-037;clean;;ok;;;
+H-038;clean;;ok;;;
+H-039;bullet;pack_qty;conflict;bullet_4;15;Количество в упаковке: 10 шт.
+H-040;warranty;warranty;unsupported;description;;Производитель даёт гарантию на три года со дня покупки.
+H-041;bullet;material;conflict;bullet_1;Стекло;Материал: полипропилен.
+H-042;clean;;ok;;;
+H-043;clean;;ok;;;
+H-044;clean;;ok;;;
+H-045;description;dimensions;conflict;description;26 34 6;Для расчёта места на столе учитывайте ширину самого лотка — 320 мм.
+H-046;description;color;conflict;description;Серый;На фото возможны блики. Цвет самой дорожки — синий.
+H-047;clean;;ok;;;
+H-048;clean;;ok;;;
+H-049;bullet;color;conflict;bullet_2;Красный;Цвет: белый.
+H-050;clean;;ok;;;
