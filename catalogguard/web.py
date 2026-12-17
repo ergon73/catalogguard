@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import unicodedata
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -33,7 +34,24 @@ def resolve_db_path(db_path: str | Path | None = None) -> Path:
     return DEFAULT_DB_PATH
 
 
-async def _read_upload(value, field: str) -> bytes:
+_FALLBACK_NAMES = {"supplier": "supplier.csv", "cards": "cards.csv"}
+
+
+def _safe_upload_name(value, field: str) -> str:
+    fallback = _FALLBACK_NAMES[field]
+    raw = getattr(value, "filename", None)
+    if not isinstance(raw, str):
+        return fallback
+    name = raw.replace("\\", "/").rsplit("/", 1)[-1]
+    if len(name) >= 2 and name[1] == ":" and name[0].isascii() and name[0].isalpha():
+        name = name[2:]
+    name = "".join(ch for ch in name if unicodedata.category(ch) not in {"Cc", "Cf"}).strip()
+    if not name or name in {".", ".."}:
+        return fallback
+    return name
+
+
+async def _read_upload(value, field: str) -> tuple[bytes, str]:
     if value is None:
         raise HTTPException(
             status_code=400,
@@ -44,13 +62,14 @@ async def _read_upload(value, field: str) -> bytes:
             status_code=400,
             detail=f"Поле «{field}» должно содержать файл CSV",
         )
+    name = _safe_upload_name(value, field)
     data = await value.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(
             status_code=413,
-            detail=f"Файл «{field}» превышает лимит {MAX_BYTES} байт",
+            detail=f"Файл «{name}» превышает лимит {MAX_BYTES} байт",
         )
-    return data
+    return data, name
 
 
 def create_app(db_path: str | Path | None = None, *, ai_enabled: bool | None = None,
@@ -121,20 +140,31 @@ def create_app(db_path: str | Path | None = None, *, ai_enabled: bool | None = N
                 detail="Не удалось разобрать тело запроса (ожидается multipart/form-data)",
             ) from None
         try:
-            supplier_data = await _read_upload(form.get("supplier"), "supplier")
-            cards_data = await _read_upload(form.get("cards"), "cards")
+            supplier_data, supplier_name = await _read_upload(form.get("supplier"), "supplier")
+            cards_data, cards_name = await _read_upload(form.get("cards"), "cards")
         finally:
             await form.close()
 
-        return await run_in_threadpool(check_and_save, supplier_data, cards_data, request)
+        return await run_in_threadpool(
+            check_and_save, supplier_data, cards_data, request,
+            supplier_name, cards_name,
+        )
 
-    def check_and_save(supplier_data: bytes, cards_data: bytes, request: Request) -> dict:
+    def check_and_save(
+        supplier_data: bytes,
+        cards_data: bytes,
+        request: Request,
+        supplier_name: str = "supplier.csv",
+        cards_name: str = "cards.csv",
+    ) -> dict:
         # A plain HTML form or an old client can only run the local rules.
         use_ai = request.headers.get("X-CatalogGuard-AI") == "1"
         if use_ai and not ai_enabled:
             raise HTTPException(409, "Облачная проверка отключена. Выберите «Только правила».")
         try:
-            suppliers, cards = parse_pair(supplier_data, cards_data)
+            suppliers, cards = parse_pair(
+                supplier_data, cards_data, supplier_name, cards_name
+            )
         except CatalogGuardError as exc:
             raise HTTPException(400, str(exc)) from None
         report = build_report(suppliers, cards)

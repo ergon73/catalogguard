@@ -13,11 +13,77 @@ SUPPLIER = (DEMO / "supplier.csv").read_bytes()
 CARDS = (DEMO / "cards.csv").read_bytes()
 
 
-def upload(client, supplier=SUPPLIER, cards=CARDS):
+def upload(client, supplier=SUPPLIER, cards=CARDS,
+           supplier_name="supplier.csv", cards_name="cards.csv"):
     return client.post("/api/check", files={
-        "supplier": ("supplier.csv", supplier, "text/csv"),
-        "cards": ("cards.csv", cards, "text/csv"),
+        "supplier": (supplier_name, supplier, "text/csv"),
+        "cards": (cards_name, cards, "text/csv"),
     })
+
+
+def duplicate_cards_csv():
+    lines = CARDS.splitlines()
+    return b"\n".join([lines[0], lines[1], lines[1]]) + b"\n"
+
+
+def duplicate_supplier_csv():
+    lines = SUPPLIER.splitlines()
+    return b"\n".join([lines[0], lines[3], lines[3]]) + b"\n"
+
+
+def test_upload_error_uses_cards_filename(tmp_path):
+    with TestClient(create_app(tmp_path / "test.db")) as client:
+        response = upload(
+            client,
+            cards=duplicate_cards_csv(),
+            cards_name="duplicate.csv",
+        )
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert detail.startswith("duplicate.csv:3:")
+    assert "в строке 2" in detail
+    assert "cards.csv" not in detail
+
+
+def test_upload_error_uses_supplier_filename(tmp_path):
+    with TestClient(create_app(tmp_path / "test.db")) as client:
+        response = upload(
+            client,
+            supplier=duplicate_supplier_csv(),
+            supplier_name="price-list.csv",
+        )
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert detail.startswith("price-list.csv:3:")
+    assert "в строке 2" in detail
+    assert "supplier.csv" not in detail
+
+
+def test_upload_error_strips_paths(tmp_path):
+    with TestClient(create_app(tmp_path / "test.db")) as client:
+        response = upload(
+            client,
+            cards=duplicate_cards_csv(),
+            cards_name="C:\\demo\\input\\Карточки товаров.csv",
+        )
+        detail = response.json()["detail"]
+        assert detail.startswith("Карточки товаров.csv:3:")
+        assert "в строке 2" in detail
+        assert "\\" not in detail
+
+        response = upload(
+            client,
+            supplier=duplicate_supplier_csv(),
+            supplier_name="/tmp/Каталог/price list.csv",
+        )
+        detail = response.json()["detail"]
+        assert detail.startswith("price list.csv:3:")
+        assert "в строке 2" in detail
+        assert "/" not in detail
+
+        response = upload(client, cards=b"x" * (MAX_BYTES + 1), cards_name="demo/\u202eОтчёт.csv")
+        assert response.status_code == 413
+        assert "«Отчёт.csv»" in response.json()["detail"]
 
 
 def test_full_reports_survive_restart(tmp_path):
