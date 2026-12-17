@@ -78,7 +78,7 @@
           </span>
           <div>
             <strong>Правила работают на этом компьютере</strong>
-            <span>Проверка текста через Ollama Cloud выполняется только по явному выбору и только для учебных данных. В истории сохраняются отчёты с артикулами и цитатами.</span>
+            <span id="calloutCloudNote">В истории сохраняются отчёты с артикулами и цитатами. Исходные CSV не сохраняются.</span>
           </div>
         </div>
 
@@ -146,16 +146,16 @@
 
           <section class="ai-option" aria-labelledby="aiOptionTitle">
             <label class="ai-toggle" for="useAi">
-              <input type="checkbox" id="useAi" name="useAi" disabled aria-describedby="aiReason aiModelNote">
+              <input type="checkbox" id="useAi" name="useAi" disabled aria-describedby="aiReason aiDataTitle aiLimitNote aiModelNote">
               <span class="ai-toggle-text">
                 <span class="ai-toggle-title" id="aiOptionTitle">Правила + ИИ</span>
-                <span class="ai-toggle-sub">Дополнительно проверить заголовок и описание через Ollama Cloud</span>
+                <span class="ai-toggle-sub" id="aiToggleSub" hidden>Дополнительно проверить заголовок и описание через Ollama Cloud</span>
               </span>
             </label>
-            <p id="aiReason" class="ai-reason" role="status">Проверяем доступность ИИ…</p>
-            <div class="ai-data">
-              <p class="ai-data-title">В облако уйдут артикул (SKU), материал, цвет, размеры, количество в упаковке, заголовок и описание.</p>
-              <p class="ai-data-note">Только учебные данные. До 6 совпавших артикулов за запуск, один запрос на каждый. Без автоповторов.</p>
+            <p id="aiReason" class="ai-reason" role="status">Проверяем настройки… Пока проверка выполняется локально.</p>
+            <div class="ai-data" id="aiData" hidden>
+              <p class="ai-data-title" id="aiDataTitle"></p>
+              <p class="ai-data-note" id="aiLimitNote"></p>
               <p class="ai-data-note" id="aiModelNote"></p>
             </div>
           </section>

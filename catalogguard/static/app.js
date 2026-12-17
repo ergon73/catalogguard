@@ -161,12 +161,29 @@
     if (!config.enabled) els.useAi.checked = false;
     els.useAi.disabled = state.busy || !config.enabled;
     const selected = isAiSelected();
-    els.aiReason.textContent = config.error || (!config.loaded
-      ? "Проверяем настройки…"
-      : !config.enabled ? "Облако отключено на сервере. Доступны только локальные правила."
-      : selected ? "При запуске выбранные данные будут отправлены в Ollama Cloud."
-      : "Без отметки проверка выполняется только на этом компьютере.");
-    els.aiModelNote.textContent = config.enabled ? config.model : "";
+    if (config.loaded && config.enabled) {
+      els.aiReason.textContent = selected
+        ? "При запуске данные будут переданы в Ollama Cloud."
+        : "Сейчас выбрана только локальная сверка. Данные остаются на этом компьютере.";
+      els.aiDataTitle.textContent = selected
+        ? "При запуске сервис отправит артикул (SKU), материал, цвет, размеры, количество в упаковке, заголовок и описание."
+        : "Если включить ИИ, сервис отправит в облако артикул (SKU), материал, цвет, размеры, количество в упаковке, заголовок и описание.";
+      els.aiLimitNote.textContent = `Только учебные данные. До ${config.limit} совпавших артикулов за запуск, один запрос на каждый. Без автоповторов.`;
+      els.aiModelNote.textContent = config.model ? `Модель — ${config.model}` : "";
+      els.aiData.hidden = false;
+      els.aiToggleSub.hidden = false;
+      els.calloutCloudNote.textContent = "Проверка текста через Ollama Cloud выполняется только по явному выбору и только для учебных данных. В истории сохраняются отчёты с артикулами и цитатами.";
+    } else {
+      els.aiReason.textContent = !config.loaded
+        ? "Проверяем настройки… Пока проверка выполняется локально."
+        : config.error || "Облако отключено. Данные остаются на этом компьютере.";
+      els.aiDataTitle.textContent = "";
+      els.aiLimitNote.textContent = "";
+      els.aiModelNote.textContent = "";
+      els.aiData.hidden = true;
+      els.aiToggleSub.hidden = true;
+      els.calloutCloudNote.textContent = "В истории сохраняются отчёты с артикулами и цитатами. Исходные CSV не сохраняются.";
+    }
     const report = state.view === "report" && state.currentRun;
     const cloud = report ? Boolean(report.ai) : selected;
     els.headerModePill.textContent = cloud ? "Правила + ИИ" : "Только правила";
@@ -197,7 +214,7 @@
         enabled: false,
         model: "",
         limit: 6,
-        error: "Не удалось получить настройки ИИ. Доступны только правила.",
+        error: "Не удалось получить настройки ИИ. Данные остаются на этом компьютере.",
       };
     }
     updateAiUi();
@@ -1119,7 +1136,12 @@
       "cardsChosen",
       "useAi",
       "aiReason",
+      "aiData",
+      "aiDataTitle",
+      "aiLimitNote",
       "aiModelNote",
+      "aiToggleSub",
+      "calloutCloudNote",
       "formProgress",
       "formProgressText",
       "checkBtn",

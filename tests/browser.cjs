@@ -66,6 +66,12 @@ async function run() {
         if (phase==="before") {
           await page.getByText(/Облако отключено/).waitFor();
           assert(await el("#useAi").isDisabled());
+          const disabledReason = await el("#aiReason").innerText();
+          assert.match(disabledReason, /Облако отключено/);
+          assert.match(disabledReason, /Данные остаются на этом компьютере/);
+          assert.equal(await el("#aiData").isVisible(), false);
+          assert.equal(await el("#aiToggleSub").isVisible(), false);
+          assert(!(await page.locator("body").innerText()).toLowerCase().includes("в облако уйдут"));
           await el("#checkBtn").click();
           await el("#formError").waitFor();
           await count("#historyList button",0);
@@ -169,6 +175,18 @@ async function run() {
           assert.deepEqual(demo.summary,proof.reports[0].summary);
         }
         await page.close();
+        if (phase==="before") {
+          const failed = await browser.newPage({viewport:{width:1366,height:940},locale:"ru-RU"});
+          failed.setDefaultTimeout(5000);
+          failed.on("pageerror", e => errors.push(e.message));
+          await failed.route("**/api/config", route => route.abort());
+          await failed.goto(url);
+          await failed.getByText(/Не удалось получить настройки ИИ/).waitFor();
+          assert.match(await failed.locator("#aiReason").innerText(), /Данные остаются на этом компьютере/);
+          assert.equal(await failed.locator("#aiData").isVisible(), false);
+          assert.equal(await failed.locator("#aiToggleSub").isVisible(), false);
+          await failed.close();
+        }
       });
     }
     await serve(async url => {
@@ -183,6 +201,18 @@ async function run() {
       await page.goto(url);
       await el("#useAi:enabled").waitFor();
       assert(!await el("#useAi").isChecked());
+      assert.match(await el("#aiReason").innerText(), /только локальная сверка.*Данные остаются на этом компьютере/);
+      assert.equal(await el("#aiData").isVisible(), true);
+      assert.match(await el("#aiDataTitle").innerText(), /^Если включить ИИ/);
+      assert.match(await el("#aiDataTitle").innerText(), /артикул.*материал.*цвет.*размеры.*количество.*заголовок.*описание/i);
+      assert.match(await el("#aiLimitNote").innerText(), /До 6 совпавших/);
+      assert.match(await el("#aiModelNote").innerText(), /ИМИТАЦИЯ ОТВЕТОВ API/);
+      await el("#useAi").check();
+      assert.match(await el("#aiReason").innerText(), /При запуске.*будут переданы/);
+      assert.match(await el("#aiDataTitle").innerText(), /^При запуске.*артикул.*описание/i);
+      await el("#useAi").uncheck();
+      assert.match(await el("#aiReason").innerText(), /только локальная сверка/);
+      assert.match(await el("#aiDataTitle").innerText(), /^Если включить ИИ/);
       await el("#useAi").check();
       await el("#demoBtn").click();
       await el("#formProgress").waitFor();
@@ -200,6 +230,8 @@ async function run() {
       assert.equal(await el(".card-item").count(),0);
       await el("#newCheckBtn").click();
       assert(!await el("#useAi").isChecked());
+      assert.match(await el("#aiReason").innerText(), /только локальная сверка/);
+      assert.match(await el("#aiDataTitle").innerText(), /^Если включить ИИ/);
       await el("#supplierInput").setInputFiles(files[0]);
       await el("#cardsInput").setInputFiles(files[1]);
       await el("#useAi").check();
