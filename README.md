@@ -113,7 +113,7 @@ npx playwright install chromium
 node tests/browser.cjs
 ```
 
-**86 pytest tests passed** on Windows and Linux. Browser checks cover both reports, restarts, invalid inputs, Excel downloads, simulated API failures and a 360 px viewport. These tests use isolated databases and no model quota. [CI configuration](.github/workflows/ci.yml) and [acceptance evidence](ACCEPTANCE.md) are included. Hosted CI has not yet run.
+**86 pytest tests passed** on Windows and Linux. Browser checks cover both reports, restarts, invalid inputs, Excel downloads, simulated API failures and a 360 px viewport. These tests use isolated databases and no model quota. [CI configuration](.github/workflows/ci.yml) and [acceptance evidence](ACCEPTANCE.md) are included. [GitHub Actions](https://github.com/ergon73/catalogguard/actions/runs/49961782902) passed both the test and Compose jobs. [Latest runs](https://github.com/ergon73/catalogguard/actions/workflows/ci.yml).
 
 I defined the data contracts, built the checks with OpenCode and DeepSeek, labelled the benchmark and verified the exported results independently. [Before and after](docs/changes-07.md) shows how the file error messages and cloud disclosure changed after testing.
 
