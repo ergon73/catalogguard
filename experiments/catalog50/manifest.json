@@ -1,0 +1,9 @@
+{
+  "catalogguard/ai.py": "8b13e9d0bef0f533e363f40ad125e1e72bd5dcb68e9e3a8e8821bb85d6138884",
+  "catalogguard/inputs.py": "9ccda38c1d0cd9c83ebac8d42b0d6e8124a1484d82a96358f41149dcb16f93fd",
+  "catalogguard/rules.py": "f29b031aac6f0bf1e61b30e2b13e8183eca5265b34dd329d609e669327de0ce4",
+  "experiments/catalog50/supplier.csv": "27374466a50ec32788ac2c35f5a201e33672b836a640e71561c9876a336a14c3",
+  "experiments/catalog50/cards.csv": "a63d8322ab7e278bab0645f8e8c20a633dd38d6129db72d786083948b3c7ea90",
+  "experiments/catalog50/labels.csv": "52ce65dc4112e71428e9cf0df9944123a6b1fb3fe6335238813be757a09737a4",
+  "experiments/catalog50/PROTOCOL.md": "4e26575e9de29130a434bd970af7145ddc91ce93462a1603830e165d0d394f46"
+}
