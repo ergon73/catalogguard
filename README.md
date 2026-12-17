@@ -1,20 +1,20 @@
 # CatalogGuard
 
-Локальная сверка товарных карточек с таблицей поставщика. Редактор получает артикул, место расхождения, цитату и предложение по исправлению. Это учебная версия с вымышленными товарами.
+**[Русская версия](README.ru.md)** · [Walkthrough](DEMO.md) · [50-product experiment](experiments/catalog50/README.md) · [Acceptance log](ACCEPTANCE.md) · [Project brief](PROJECT_BRIEF.md)
 
-Веб-интерфейс сохраняет историю в SQLite и выгружает отчёты в Excel. В Docker доступны локальные правила. При отдельном запуске через Python можно дополнительно проверить заголовок и описание в Ollama Cloud.
+CatalogGuard helps a catalog editor check Russian product listings against a supplier’s CSV before publication. It matches SKUs and shows the conflicting text, the supplier’s value, both row numbers and a suggested action. The editor can then send a complete Excel report to the person responsible for corrections.
 
-## Сравнение на 50 товарах
+For example, the listing for **ORG-003** promises two units. The supplier ships one. Here is what the editor sees after searching for that SKU.
 
-На [синтетической выборке с заранее заданной разметкой](experiments/catalog50/README.md) правила нашли 18 из 30 проблем. Проверка описаний через DeepSeek добавила 12 находок без ложных тревог. Полнота выросла с 60% до 100%. Комбинированный прогон занял 43,85 секунды и 18 556 токенов. Это результат одного учебного набора.
+![The listing says two units, the supplier says one. The report still counts all six products.](docs/screens/stage07/A-filtered.png)
 
-[Интерактивный разбор по SKU](experiments/catalog50/report.html) · [Как воспроизвести результат без API](experiments/catalog50/README.md#как-повторить-проверку-цифр)
+**Python 3.14 · FastAPI · SQLite · openpyxl · Playwright**
 
-## Быстрый запуск через Docker Compose
+The interface and sample listings are in Russian. The walkthrough translates the controls. All examples use synthetic data.
 
-Понадобятся Docker с поддержкой Linux-контейнеров и Docker Compose с флагом `--wait`. Для первой сборки нужен интернет, чтобы получить базовый образ и пакеты Python. API-ключи, файл `.env`, Ollama и установленный на компьютере Python не требуются. Порт 8766 должен быть свободен.
+## Run the demo without an API key
 
-Откройте корень чистой копии проекта, где лежит `compose.yaml`. Выполните
+Start Docker with Linux containers. Use a recent Docker Compose with `--wait` and a free port 8766. The first build needs internet access to fetch the base image and Python packages. From the directory containing `compose.yaml`, run
 
 ```console
 docker compose config --quiet
@@ -22,142 +22,101 @@ docker compose up --build -d --wait --wait-timeout 60
 docker compose ps
 ```
 
-У сервиса `app` должен появиться статус `healthy`. Откройте [CatalogGuard в Docker](http://127.0.0.1:8766/). Сервис доступен только на этом компьютере. Если запуск не удался, посмотрите `docker compose logs --tail 60 app`.
+When `app` is **healthy**, open [http://127.0.0.1:8766/](http://127.0.0.1:8766/). If startup fails, inspect `docker compose logs --tail 60 app`.
 
-1. Нажмите **«Запустить демо»**. Первая проверка в пустой истории создаёт запуск № 1. В нём 6 карточек, 5 карточек с замечаниями и всего 5 замечаний.
-2. Найдите `ORG-003`. У поставщика 1 штука, в четвёртом пункте карточки написано «Количество в упаковке: 2 шт.». Выберите **«Скачать весь отчёт»**. В книге остаются все 6 карточек и 5 замечаний.
-3. Проверьте сохранность истории. В том же каталоге выполните
+1. Select **Запустить демо** (Run demo). Expect **6 listings and 5 findings**. To upload the same example manually, choose [supplier.csv](demo/supplier.csv) and [cards.csv](demo/cards.csv) and select **Проверить** (Check).
+2. Search for `ORG-003`. Select **Скачать весь отчёт** (Download full report). [The workbook](DEMO.md) includes all six listings and all five findings even when only one SKU is visible.
+3. Select **Новая проверка** (New check). Upload the same supplier file and [cards-B.csv](demo/cards-B.csv). This copy changes only the pack quantity for ORG-003. Expect **4 findings**, with the original report still available in the history.
+
+To test persistence, recreate the container in the same project directory.
 
 ```console
 docker compose down
 docker compose up -d --wait --wait-timeout 60
 ```
 
-Обновите страницу. Откройте прежний запуск из истории. Номер, время, цитата и количество замечаний должны остаться прежними. Повторный запуск демо создаст ещё одну запись.
+Refresh the page and open the first run in **История запусков** (Run history). The timestamp, quotation and five findings should be unchanged. Stop the service with `docker compose down`. The named volume keeps the history. Adding `-v` removes it.
 
-Остановить сервис и сохранить историю можно командой
+## What did DeepSeek add?
 
-```console
-docker compose down
+I prepared **50 synthetic listings with 30 pre-labelled issues** and compared the two modes on identical inputs. The rules found all 15 discrepancies in labelled fields and three warranty claims. DeepSeek added ten conflicts in descriptions and two warranty claims written in words. The service counted three overlapping findings only once.
+
+| One controlled run | Rules | Rules + DeepSeek |
+| --- | ---: | ---: |
+| Correct findings | 18/30 | 30/30 |
+| False positives / missed issues | 0 / 12 | 0 / 0 |
+| Precision | 100% | 100% |
+| Recall | 60% | 100% |
+| F1 | 75% | 100% |
+| Listings with every finding correct | 38/50 | 50/50 |
+| Elapsed time for 50 listings | 2.14 ms | 43.85 s |
+| API tokens | 0 | 18,556 |
+
+**Recall increased by 40 percentage points on this dataset.** The extra coverage cost 50 sequential cloud calls. The provider reported 17,025 input tokens, including 5,856 cached tokens, and 1,531 output tokens. Timing includes parsing, rules and, where enabled, requests and response validation. It excludes the browser, database and Excel export. The median of 101 additional rules-only passes was 1.13 ms.
+
+For example, H-045 describes a tray as 320 mm wide. The supplier specifies 26 cm, or 260 mm. Its labelled dimensions are correct, so the discrepancy only appears in prose.
+
+The experiment used one model run and at most one labelled issue per listing. Results on independent catalogs with multiple issues may differ. This is a portfolio study using fictional products.
+
+- [View the results](experiments/catalog50/preview.png) or open [report.html](experiments/catalog50/report.html) locally to explore all 50 SKUs. GitHub displays the HTML source. The downloaded file runs offline.
+- Inspect the [protocol](experiments/catalog50/PROTOCOL.md), [labels](experiments/catalog50/labels.csv), [responses and counters](experiments/catalog50/observations.jsonl) and [metrics](experiments/catalog50/metrics.json).
+- With the Python dependencies installed, run `python experiments/catalog50/analyze.py` to replay the saved responses without cloud access. It checks hashes and fails if the recorded inputs, rule implementation or results no longer match.
+
+## Inputs and outputs
+
+Use two UTF-8 CSVs, with or without a BOM, separated by semicolons. Each file accepts 1–50 records up to 1 MiB. Keep the header order shown below.
+
+```text
+sku;name;material;color;width_cm;depth_cm;height_cm;pack_qty
+sku;title;bullet_1;bullet_2;bullet_3;bullet_4;description
 ```
 
-SQLite хранится в именованном томе `data`, который Compose связывает с именем проекта. Для повторного запуска используйте тот же каталог и имя проекта. Флаг `-v` при остановке удаляет том вместе с историей. База контейнера отделена от базы обычного запуска через Python.
+SKUs are case-sensitive strings. Leading zeros are significant. The supplier file can contain extra products. The service checks only submitted listings, including single-item exports from [CatalogDraft](https://github.com/ergon73/catalogdraft).
 
-Сборка использует фиксированный образ Python и Linux-зависимости из `requirements.lock` с проверкой SHA-256. Внутри контейнера приложение работает от пользователя с UID 10001. Данные записываются в `/app/data`. Проверка ИИ в этом режиме отключена даже при установленной на хосте переменной `CATALOGGUARD_AI`.
+The local rules check material, color, dimensions in centimeters (width × depth × height), pack quantity and explicit warranty periods. Use the Russian field labels in the example CSV. A malformed file stops the import. A content discrepancy becomes a finding. Reports retain quoted text and row numbers. [Status codes and file rules](docs/usage.ru.md) are documented in Russian.
 
-## Запуск через Python без Docker
+## Python, CLI and optional cloud review
 
-Для локального запуска нужен Python 3.14. В корне проекта в отдельном окружении Python выполните
+For the web app, use Python 3.14 in an isolated environment. The Compose demo always runs with AI disabled. The Python server uses port 8765 and has a separate history.
 
 ```console
 python -m pip install -r requirements.txt
 python -m uvicorn catalogguard.web:app --host 127.0.0.1 --port 8765
 ```
 
-Откройте [CatalogGuard в Python](http://127.0.0.1:8765/). Кнопка демо создаёт самостоятельную запись с теми же данными, что и пример A.
+Open [http://127.0.0.1:8765/](http://127.0.0.1:8765/). Stop with Ctrl+C. The rules-only CLI uses the Python standard library and writes JSON to stdout.
 
-## Проверка на собственных копиях учебных данных
+```console
+python -m catalogguard demo/supplier.csv demo/cards.csv
+```
 
-1. **[Выберите два файла](docs/screens/01-input.png)** — `demo/supplier.csv` и `demo/cards.csv`. Нажмите «Проверить».
-2. **[Откройте отчёт A](docs/screens/after-A.png)** и найдите ORG-003. В четвёртом пункте карточки написано «2 шт.» при одной штуке у поставщика. Фильтр «Противоречие» оставляет три карточки. «Сбросить» возвращает все шесть.
-3. **[Проверьте исправление B](docs/screens/after-B.png)**. В копии второго CSV замените только у ORG-003 «2 шт.» на «1 шт.». Нажмите «Новая проверка», выберите прежний файл поставщика и исправленную копию. Должно остаться четыре замечания.
-4. Остановите сервер сочетанием Ctrl+C и повторите команду запуска. Откройте по очереди обе записи в истории. Номера зависят от предыдущих запусков. В A по-прежнему пять замечаний.
-
-База `data/catalogguard.sqlite3` создаётся при старте. В ней хранятся результаты, артикулы и цитаты. Исходные файлы в историю не записываются. Для другого расположения укажите полный путь к файлу через переменную окружения `CATALOGGUARD_DB` до запуска. В синхронизируемой папке база тоже может попасть в синхронизацию. Используйте учебные данные. Сервис рассчитан на одного пользователя без авторизации, оставляйте адрес `127.0.0.1`.
-
-## Как проверить описание через DeepSeek
-
-Для дополнительного режима нужен запущенный [Ollama с доступом к облачным моделям](https://docs.ollama.com/cloud). Войдите в свой аккаунт Ollama на компьютере с сервером. CatalogGuard обращается к локальному клиенту по адресу `http://127.0.0.1:11434/api/chat`. Запросы к `deepseek-v4.1-flash:1214-cloud` расходуют облачный лимит. Вставлять ключи в приложение или CSV не требуется.
-
-Остановите прежний процесс и запустите в PowerShell
+To enable optional text review, sign in to [Ollama Cloud](https://docs.ollama.com/cloud) on the server machine and ensure the local Ollama client is running. Restart the Python server with the following PowerShell commands.
 
 ```powershell
 $env:CATALOGGUARD_AI = "1"
 python -m uvicorn catalogguard.web:app --host 127.0.0.1 --port 8765
 ```
 
-Флаг разрешает выбор режима. Он не отправляет данные автоматически. Чтобы отключить облако, задайте `$env:CATALOGGUARD_AI = "0"` и перезапустите сервер. В браузере обновите страницу.
+Only selecting **Правила + ИИ** and starting a check sends data to `deepseek-v4.1-flash:1214-cloud`. Each matched SKU sends its material, color, dimensions, pack quantity, title and description. Use synthetic data. Each run accepts up to six matched listings with one request each and no automatic retry. A demo with AI selected can consume six requests. To disable the option, set `CATALOGGUARD_AI` to `0` and restart the server.
 
-1. Загрузите [поставщика](demo/ai/supplier.csv) и [исходную карточку](demo/ai/control.csv). Повторите с [изменённым описанием](demo/ai/changed.csv). Локальные правила дают ноль замечаний в обоих случаях.
-2. При необходимости повторите обе проверки с отметкой **«Правила + ИИ»**. Это два отдельных обращения к модели. При выборе демо вместо одиночной карточки уйдут шесть запросов. Используйте только учебные данные.
-3. Сравните результаты. В описании изменённого короба ищите утверждение про металл. В таблице и подписанном пункте указан текстиль. Откройте цитату и проверьте её перед правкой. [Результат эксперимента](ACCEPTANCE.md) зафиксирован для конкретного запуска.
+The server checks the response schema, SKU, field, supplier facts and verbatim quote. An unavailable service or invalid response leaves local findings intact. The UI and Excel identify incomplete checks. A human must review every suggestion.
 
-При явном выборе режима в облако уходят SKU, материал, цвет, три размера, количество, заголовок и описание. Передаются только позиции с парой в источнике. Допустимо до шести совпавших артикулов за запуск. При превышении сократите выборку либо снимите отметку для локальной сверки всего файла. Для программного клиента режим включается заголовком `X-CatalogGuard-AI: 1` в запросах `POST /api/check` или `POST /api/demo`. Настройка сервера доступна через `GET /api/config`. Она не проверяет наличие квоты у провайдера.
+## Verification and scope
 
-Сервер получает один ответ на карточку, без автоматического повтора. Он проверяет структуру JSON, SKU, допустимые поля и типы, наличие факта у поставщика и точность цитаты. У гарантии в исходной схеме нет отдельного поля, поэтому возможно только замечание о неподтверждённом обещании. Для одинакового SKU, поля и типа сохраняется одно замечание с приоритетом локальных правил. Корректная цитата не гарантирует верной интерпретации. Решение принимает редактор.
-
-При сбое откройте список пропусков в отчёте. Правила остаются доступными. В Excel сводка показывает число проверенных моделью карточек, на листе «Карточки» указаны состояние и причина по каждому SKU, на листе «Замечания» различаются методы `rules` и `ai`. Чтение истории и скачивание не вызывают модель повторно.
-
-## Как передать отчёт редактору
-
-Откройте сохранённый запуск и нажмите **«Скачать весь отчёт»**. Имя файла содержит номер запуска, например `CatalogGuard-1.xlsx`. Поиск и фильтры влияют только на экран. При поиске ORG-003 на экране останется одна карточка, а в файле будут все шесть. Сравните [пример A](docs/screens/export-1.png) и [пример B](docs/screens/export-2.png).
-
-| Лист | Что проверить |
-| --- | --- |
-| Сводка | Номер и время запуска в UTC, режим, участие ИИ и разбивку замечаний по типам. Браузер показывает время в местном часовом поясе |
-| Карточки | По одной строке на каждый SKU, включая товары без замечаний. Числа рядом с артикулом указывают строки двух CSV |
-| Замечания | По одной строке на каждую проблему. Для сверки доступны значения, исходная цитата, столбец CSV, причина, действие, метод и коды поля и статуса |
-
-Выгрузка отражает состояние выбранного запуска. Она не пересчитывает правила и не записывает новый отчёт. Файл формируется в памяти. Текстовые поля и SKU сохраняются как текст, включая ведущие нули. Если значение не помещается в одну ячейку Excel или содержит недопустимый для XML символ, сервис объясняет отказ. Исходный отчёт остаётся в истории. Тот же файл доступен через `GET /api/runs/{run_id}/xlsx`.
-
-## Командная строка без внешних зависимостей
-
-В корне проекта с Python 3.14 выполните
+With Python 3.14, Node.js 24 and npm, run the following from the project root.
 
 ```console
-python -m catalogguard demo/supplier.csv demo/cards.csv
-```
-
-Команда печатает JSON в UTF-8. Чтобы сохранить отчёт в файл на любой платформе, можно воспользоваться Python.
-
-```console
-python -c "import subprocess,sys,pathlib; data=subprocess.check_output([sys.executable,'-m','catalogguard','demo/supplier.csv','demo/cards.csv']); pathlib.Path('report-A.json').write_bytes(data)"
-```
-
-Ожидайте шесть записей в `cards` и пять замечаний в `summary.issues`. У `ORG-003` поле `pack_qty` в четвёртой строке поставщика содержит 1. Вторая строка карточек в `bullet_4` обещает «Количество в упаковке: 2 шт.». Сохраните копию карточек как `cards-B.csv`, исправьте в ней только этот пункт на «Количество в упаковке: 1 шт.» и повторите команду с новым файлом. Останутся четыре замечания. Исходные CSV приложение не меняет.
-
-## Что проверяется
-
-- Два CSV с заголовками в порядке из [паспорта](PROJECT_BRIEF.md), UTF-8 с BOM или без него, разделитель `;`. В каждом 1–50 записей и максимум 1 МиБ. Используйте точку для дробной части размера, количество задавайте целым числом.
-- SKU сравниваются с учётом регистра и ведущих нулей, пробелы по краям удаляются. Для каждой карточки ищется один товар. Лишние строки поставщика допустимы.
-- В четырёх пунктах проверяются подписи «Материал», «Цвет», «Размеры» и «Количество в упаковке». Порядок пунктов произвольный, порядок размеров фиксирован — ширина × глубина × высота в см. В заголовке, пунктах и описании отмечается первое распознанное обещание срока гарантии.
-- Нарушение формата файла прерывает запуск, код возврата ненулевой, пояснение выводится в stderr. Замечания по содержанию входят в нормальный отчёт с кодом возврата 0.
-
-| Статус замечания | Что означает |
-| --- | --- |
-| `conflict` | Значение расходится с таблицей поставщика |
-| `missing` | Нет обязательного пункта или его значения |
-| `unsupported` | Срок гарантии требует подтверждения |
-| `review` | Нужна ручная сверка неоднозначного значения или подписи |
-| `insufficient_data` | Не хватает исходной характеристики |
-| `no_source` | Артикул не найден у поставщика |
-
-Пустой список `issues` означает отсутствие замечаний по применённым правилам. Материал и цвет сравниваются как текст без словаря синонимов. Сервис не подтверждает достоверность исходника и не оценивает соответствие политике конкретной площадки.
-
-## Проверка
-
-Для полного набора тестов выполните `python -m pip install -r requirements-dev.txt`, затем `python -m pytest -q`. Ожидания приведены в [контрольном CSV](demo/expected.csv), результаты — в [журнале](ACCEPTANCE.md). Сама команда сверки принимает только два входных файла.
-
-Для [браузерного теста](tests/browser.cjs) используйте Node.js 24 и npm. В том же окружении Python выполните
-
-```console
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
 npm ci --ignore-scripts --no-audit --no-fund
 npx playwright install chromium
 node tests/browser.cjs
 ```
 
-Скрипт дважды запускает сервер с одной временной базой и отдельно проверяет сбои на имитации ответов. Тесты не вызывают облачную модель и не меняют рабочую историю.
+**86 pytest tests passed** on Windows and Linux. Browser checks cover both reports, restarts, invalid inputs, Excel downloads, simulated API failures and a 360 px viewport. These tests use isolated databases and no model quota. [CI configuration](.github/workflows/ci.yml) and [acceptance evidence](ACCEPTANCE.md) are included. Hosted CI has not yet run.
 
-## Что проверяет CI
+I defined the data contracts, built the checks with OpenCode and DeepSeek, labelled the benchmark and verified the exported results independently. [Before and after](docs/changes-07.md) shows how the file error messages and cloud disclosure changed after testing.
 
-[GitHub Actions](.github/workflows/ci.yml) запускает две независимые проверки при push, pull request или ручном запуске. Для подготовки окружения нужны реестры пакетов и браузер. Сами тесты используют учебные данные, локальный сервер и имитацию API.
+This is a single-user application without authentication. Keep it on loopback. SQLite stores reports with SKUs and excerpts. The app discards uploaded files after processing. The Python default is `data/catalogguard.sqlite3`. Set `CATALOGGUARD_DB` to change it. The [example settings](.env.example) are optional and are not loaded automatically. Local folders may sync to cloud storage.
 
-- **test** устанавливает зависимости под Linux из `requirements-dev.lock` с проверкой хешей и Playwright из `package-lock.json`. Запускает `pip check`, pytest и браузерный сценарий.
-- **compose** поднимает сервис с пустым томом. [Тест Compose](tests/compose_smoke.py) загружает CSV, сверяет результаты с `demo/expected.csv`, проверяет Excel и отключение облака. После пересоздания контейнера сравнивает отчёт с сохранённой копией. Для этой проверки нужен отдельный чистый проект Compose. Её не следует запускать поверх своей истории.
-
-При изменении Python-зависимостей обновите оба файла фиксации из `requirements.txt` и `requirements-dev.txt` для Linux x86-64 с Python 3.14. В проекте использованы команды
-
-```console
-uv pip compile --no-header --no-annotate --generate-hashes --python-version 3.14 --python-platform x86_64-unknown-linux-gnu --only-binary :all: requirements.txt -o requirements.lock
-uv pip compile --no-header --no-annotate --generate-hashes --python-version 3.14 --python-platform x86_64-unknown-linux-gnu --only-binary :all: requirements-dev.txt -c requirements.lock -o requirements-dev.lock
-```
+The supplier table is the reference. CatalogGuard cannot establish its accuracy or enforce marketplace policies. The next evaluation should use independently labelled catalogs with multiple issues per listing.
