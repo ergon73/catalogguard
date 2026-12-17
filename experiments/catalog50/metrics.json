@@ -1,0 +1,424 @@
+{
+  "trace_sha256": "b67af8c0fc9060f8f2cb812165f4a6f70d7f877b1e0e03639ba991115482e025",
+  "model": "deepseek-v4.1-flash:1214-cloud",
+  "calls": 50,
+  "accepted": 50,
+  "groups": 9,
+  "counts": {
+    "prompt_eval_count": {
+      "count": 50,
+      "sum": 17025
+    },
+    "eval_count": {
+      "count": 50,
+      "sum": 1531
+    },
+    "prompt_eval_cached_count": {
+      "count": 50,
+      "sum": 5856
+    }
+  },
+  "median_call_ms": 812.4524,
+  "p95_call_ms": 1212.133,
+  "median_baseline_ns": 1127800,
+  "raw_claims": 15,
+  "added": 12,
+  "local": {
+    "overall": {
+      "cards": 50,
+      "gold": 30,
+      "found": 18,
+      "tp": 18,
+      "fp": 0,
+      "fn": 12,
+      "precision": 1.0,
+      "recall": 0.6,
+      "f1": 0.75,
+      "exact_cards": 38,
+      "exact_rate": 0.76,
+      "clean_cards": 20,
+      "clean_flagged": 0,
+      "misses": [
+        [
+          "H-001",
+          "pack_qty",
+          "conflict"
+        ],
+        [
+          "H-003",
+          "warranty",
+          "unsupported"
+        ],
+        [
+          "H-007",
+          "color",
+          "conflict"
+        ],
+        [
+          "H-009",
+          "material",
+          "conflict"
+        ],
+        [
+          "H-012",
+          "material",
+          "conflict"
+        ],
+        [
+          "H-017",
+          "dimensions",
+          "conflict"
+        ],
+        [
+          "H-018",
+          "pack_qty",
+          "conflict"
+        ],
+        [
+          "H-020",
+          "color",
+          "conflict"
+        ],
+        [
+          "H-022",
+          "material",
+          "conflict"
+        ],
+        [
+          "H-040",
+          "warranty",
+          "unsupported"
+        ],
+        [
+          "H-045",
+          "dimensions",
+          "conflict"
+        ],
+        [
+          "H-046",
+          "color",
+          "conflict"
+        ]
+      ],
+      "extras": []
+    },
+    "common": {
+      "cards": 50,
+      "gold": 30,
+      "found": 18,
+      "tp": 18,
+      "fp": 0,
+      "fn": 12,
+      "precision": 1.0,
+      "recall": 0.6,
+      "f1": 0.75,
+      "exact_cards": 38,
+      "exact_rate": 0.76,
+      "clean_cards": 20,
+      "clean_flagged": 0,
+      "misses": [
+        [
+          "H-001",
+          "pack_qty",
+          "conflict"
+        ],
+        [
+          "H-003",
+          "warranty",
+          "unsupported"
+        ],
+        [
+          "H-007",
+          "color",
+          "conflict"
+        ],
+        [
+          "H-009",
+          "material",
+          "conflict"
+        ],
+        [
+          "H-012",
+          "material",
+          "conflict"
+        ],
+        [
+          "H-017",
+          "dimensions",
+          "conflict"
+        ],
+        [
+          "H-018",
+          "pack_qty",
+          "conflict"
+        ],
+        [
+          "H-020",
+          "color",
+          "conflict"
+        ],
+        [
+          "H-022",
+          "material",
+          "conflict"
+        ],
+        [
+          "H-040",
+          "warranty",
+          "unsupported"
+        ],
+        [
+          "H-045",
+          "dimensions",
+          "conflict"
+        ],
+        [
+          "H-046",
+          "color",
+          "conflict"
+        ]
+      ],
+      "extras": []
+    },
+    "time_ns": 2136300,
+    "by_group": {
+      "clean": {
+        "cards": 20,
+        "gold": 0,
+        "found": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "exact_cards": 20,
+        "exact_rate": 1.0,
+        "clean_cards": 20,
+        "clean_flagged": 0,
+        "misses": [],
+        "extras": []
+      },
+      "bullet": {
+        "cards": 15,
+        "gold": 15,
+        "found": 15,
+        "tp": 15,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "exact_cards": 15,
+        "exact_rate": 1.0,
+        "clean_cards": 0,
+        "clean_flagged": 0,
+        "misses": [],
+        "extras": []
+      },
+      "description": {
+        "cards": 10,
+        "gold": 10,
+        "found": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 10,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0,
+        "exact_cards": 0,
+        "exact_rate": 0.0,
+        "clean_cards": 0,
+        "clean_flagged": 0,
+        "misses": [
+          [
+            "H-001",
+            "pack_qty",
+            "conflict"
+          ],
+          [
+            "H-007",
+            "color",
+            "conflict"
+          ],
+          [
+            "H-009",
+            "material",
+            "conflict"
+          ],
+          [
+            "H-012",
+            "material",
+            "conflict"
+          ],
+          [
+            "H-017",
+            "dimensions",
+            "conflict"
+          ],
+          [
+            "H-018",
+            "pack_qty",
+            "conflict"
+          ],
+          [
+            "H-020",
+            "color",
+            "conflict"
+          ],
+          [
+            "H-022",
+            "material",
+            "conflict"
+          ],
+          [
+            "H-045",
+            "dimensions",
+            "conflict"
+          ],
+          [
+            "H-046",
+            "color",
+            "conflict"
+          ]
+        ],
+        "extras": []
+      },
+      "warranty": {
+        "cards": 5,
+        "gold": 5,
+        "found": 3,
+        "tp": 3,
+        "fp": 0,
+        "fn": 2,
+        "precision": 1.0,
+        "recall": 0.6,
+        "f1": 0.75,
+        "exact_cards": 3,
+        "exact_rate": 0.6,
+        "clean_cards": 0,
+        "clean_flagged": 0,
+        "misses": [
+          [
+            "H-003",
+            "warranty",
+            "unsupported"
+          ],
+          [
+            "H-040",
+            "warranty",
+            "unsupported"
+          ]
+        ],
+        "extras": []
+      }
+    }
+  },
+  "combined": {
+    "overall": {
+      "cards": 50,
+      "gold": 30,
+      "found": 30,
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "exact_cards": 50,
+      "exact_rate": 1.0,
+      "clean_cards": 20,
+      "clean_flagged": 0,
+      "misses": [],
+      "extras": []
+    },
+    "common": {
+      "cards": 50,
+      "gold": 30,
+      "found": 30,
+      "tp": 30,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "exact_cards": 50,
+      "exact_rate": 1.0,
+      "clean_cards": 20,
+      "clean_flagged": 0,
+      "misses": [],
+      "extras": []
+    },
+    "time_ns": 43849135700,
+    "by_group": {
+      "clean": {
+        "cards": 20,
+        "gold": 0,
+        "found": 0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "exact_cards": 20,
+        "exact_rate": 1.0,
+        "clean_cards": 20,
+        "clean_flagged": 0,
+        "misses": [],
+        "extras": []
+      },
+      "bullet": {
+        "cards": 15,
+        "gold": 15,
+        "found": 15,
+        "tp": 15,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "exact_cards": 15,
+        "exact_rate": 1.0,
+        "clean_cards": 0,
+        "clean_flagged": 0,
+        "misses": [],
+        "extras": []
+      },
+      "description": {
+        "cards": 10,
+        "gold": 10,
+        "found": 10,
+        "tp": 10,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "exact_cards": 10,
+        "exact_rate": 1.0,
+        "clean_cards": 0,
+        "clean_flagged": 0,
+        "misses": [],
+        "extras": []
+      },
+      "warranty": {
+        "cards": 5,
+        "gold": 5,
+        "found": 5,
+        "tp": 5,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "exact_cards": 5,
+        "exact_rate": 1.0,
+        "clean_cards": 0,
+        "clean_flagged": 0,
+        "misses": [],
+        "extras": []
+      }
+    }
+  }
+}
